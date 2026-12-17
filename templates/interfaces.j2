@@ -8,27 +8,26 @@ auto eth0
 iface eth0
     address {{ interfaces.mgmt }}
     vrf mgmt
-{% set ifaces = interfaces.switchports %}
-{% for iface in ifaces %}
+{% for iface, port in interfaces.switchports.items() %}
 
 auto {{ iface }}
 iface {{ iface }}
-{% if ifaces[iface]["edge"] == "True" %}
-    bridge-access {{ ifaces[iface]["vlan"] }}
+{% if port.edge == "True" %}
+    bridge-access {{ port.vlan }}
 {% endif %}
 {% endfor %}
 
 {% if device.type == "leaf" %}
 auto bridge
 iface bridge
-    bridge-ports{% for n in VXLAN["vxlans"] %} vxlan{{ n.vxlan_id }}{% endfor %}
- {% for iface in ifaces %}{% if ifaces[iface]["edge"] == "True" %}{{ iface  }} {% endif %}
+    bridge-ports{% for vni in VXLAN.vxlans %} vxlan{{ vni.vxlan_id }}{% endfor %}
+ {% for iface, port in interfaces.switchports.items() %}{% if port.edge == "True" %}{{ iface }} {% endif %}
 {% endfor %}
 
-    bridge-vids{% for n in VXLAN["vxlans"] %} {{ n.vlan_id }}{% endfor %}
+    bridge-vids{% for vni in VXLAN.vxlans %} {{ vni.vlan_id }}{% endfor %}
 
     bridge-vlan-aware yes
-{% endif%}
+{% endif %}
 
 auto mgmt
 iface mgmt
@@ -37,25 +36,25 @@ iface mgmt
     vrf-table auto
 
 {% if device.type == "leaf" %}
-{% for iface in ifaces %}
-{% if ifaces[iface]["edge"] == "True" %}
-auto vlan{{ ifaces[iface]["vlan"] }}
-iface vlan{{ ifaces[iface]["vlan"] }}
+{% for iface, port in interfaces.switchports.items() %}
+{% if port.edge == "True" %}
+auto vlan{{ port.vlan }}
+iface vlan{{ port.vlan }}
     ip-forward off
-    vlan-id {{ ifaces[iface]["vlan"] }}
+    vlan-id {{ port.vlan }}
     vlan-raw-device bridge
 
 {% endif %}
 {% endfor %}
-{% for n in VXLAN["vxlans"] %}
-auto vxlan{{ n.vxlan_id }}
-iface vxlan{{ n.vxlan_id }}
-    bridge-access {{ n.vlan_id }}
+{% for vni in VXLAN.vxlans %}
+auto vxlan{{ vni.vxlan_id }}
+iface vxlan{{ vni.vxlan_id }}
+    bridge-access {{ vni.vlan_id }}
     bridge-arp-nd-suppress on
     bridge-learning off
     mstpctl-bpduguard yes
     mstpctl-portbpdufilter yes
-    vxlan-id {{ n.vxlan_id }}
+    vxlan-id {{ vni.vxlan_id }}
     vxlan-local-tunnelip {{ bgp.bgp_rid }}
 
 {% endfor %}

@@ -3,25 +3,23 @@ frr defaults datacenter
 hostname {{ device.hostname }}
 log syslog informational
 service integrated-vtysh-config
-{% set interfaces = bgp.bgp_interfaces %}
-{% for interface in interfaces %}
+{% for interface in bgp.bgp_interfaces %}
  interface {{ interface }}
  ipv6 nd ra-interval 10
  no ipv6 nd suppress-ra
 {% endfor %}
 router bgp {{ bgp.bgp_as }}
 bgp router-id {{ bgp.bgp_rid }}
-{% set interfaces = bgp.bgp_interfaces %}
-{% for interface in interfaces %}
- neighbor {{ interface }} interface remote-as {{ interfaces[interface]['bgp_type'] }}
+{% for interface, peer in bgp.bgp_interfaces.items() %}
+ neighbor {{ interface }} interface remote-as {{ peer.bgp_type }}
 {% endfor %}
  address-family ipv4 unicast
-{% for nwrk in bgp.bgp_networks %}
- network {{ nwrk }}
+{% for network in bgp.bgp_networks %}
+ network {{ network }}
 {% endfor %}
 exit-address-family
 address-family l2vpn evpn
-{% for interface in interfaces %}
+{% for interface in bgp.bgp_interfaces %}
 neighbor {{ interface }} activate
 {% endfor %}
 {% if device.type == "leaf" %}
