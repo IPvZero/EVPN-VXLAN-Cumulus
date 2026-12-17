@@ -1,41 +1,39 @@
 ---
-
-- hosts: all
+- name: Configure the Cumulus EVPN fabric
+  hosts: all
   become: true
 
   tasks:
-  - name: Initialise Zebra
-    lineinfile:
-      path: /etc/frr/daemons
-      regexp: '^zebra='
-      line: 'zebra=yes'
-    notify: Restart frr service
+    - name: Enable Zebra and BGP
+      lineinfile:
+        path: /etc/frr/daemons
+        regexp: '^{{ item }}='
+        line: '{{ item }}=yes'
+      loop:
+        - zebra
+        - bgpd
+      notify: Restart FRR
 
-  - name: Initialise BGP
-    lineinfile:
-      path: "/etc/frr/daemons"
-      regexp: '^bgpd='
-      line: 'bgpd=yes'
-    notify: Restart frr service
+    - name: Configure network interfaces
+      template:
+        src: templates/interfaces.j2
+        dest: /etc/network/interfaces
+      notify: Reload interfaces
 
-  - name: Load Interface configuration
-    template:
-      src: "templates/interfaces.j2"
-      dest: "/etc/network/interfaces"
-    notify: reload interfaces
-
-  - name: Load BGP configuration
-    template:
-      src: "templates/bgp.j2"
-      dest: "/etc/frr/frr.conf"
-    notify: reload frr
+    - name: Configure BGP and EVPN
+      template:
+        src: templates/bgp.j2
+        dest: /etc/frr/frr.conf
+      notify: Reload FRR
 
   handlers:
-    - name: Restart frr service
+    - name: Restart FRR
       systemd:
         name: frr.service
         state: restarted
-    - name: reload interfaces
+
+    - name: Reload interfaces
       command: /sbin/ifreload -a
-    - name: reload frr
+
+    - name: Reload FRR
       command: systemctl reload frr.service
